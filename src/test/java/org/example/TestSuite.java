@@ -72,6 +72,13 @@ public final class TestSuite {
         check(Operation.parse(f.line("pwrite_recv", "ok", f.root.resolve("a|b"), null), c) == null, "ambiguous delimiter rejected");
         Operation saved = Operation.parse(f.line("renameat", "ok", f.root.resolve("save.tmp"), file), c);
         check(saved.type() == Operation.Type.UPDATE && saved.path().equals(file), "Office temporary-to-real save retained");
+        Path upload = f.root.resolve("a ' unicode-ä.txt.ocTransferId1234567890.part");
+        check(Operation.parse(f.line("pwrite_recv", "ok", upload, null), c) == null, "Nextcloud upload fragment ignored");
+        check(Operation.parse(f.line("unlinkat", "ok", upload, null), c) == null, "Nextcloud upload fragment cleanup ignored");
+        Operation uploaded = Operation.parse(f.line("renameat", "ok", upload, file), c);
+        check(uploaded.type() == Operation.Type.UPDATE && uploaded.path().equals(file), "Nextcloud upload rename becomes update");
+        Path userPart = f.root.resolve("download.part");
+        check(Operation.parse(f.line("pwrite_recv", "ok", userPart, null), c) != null, "ordinary .part files still synchronized");
         Path spaced = f.root.resolve("ends with a space ");
         check(Operation.parse(f.line("pwrite_recv", "ok", spaced, null), c).path().equals(spaced), "filename trailing spaces preserved");
         check(Operation.parse(f.line("pwrite_recv", "ok", file, null).replace("smbd_audit:", "smbd_audit[123]:"), c) != null, "PID prefix supported");

@@ -26,7 +26,7 @@ Das gesamte Audit-Verzeichnis wird schreibgeschützt eingebunden. Unkomprimierte
 
 `replay.existing.log.on.startup=false` gilt ausschließlich für den ersten Start ohne gespeicherten Cursor. Spätere Starts lesen immer ab dem gespeicherten Stand, auch wenn die Option weiterhin `false` ist. Ein Replay alter Audit-Einträge kann historische Löschungen ausführen; es ersetzt keinen kontrollierten Bestandsvergleich.
 
-Der Parser erwartet den Produktionsprefix `Benutzer|Client|Freigabe` und danach `Operation|Status|AbsoluterPfad[|NeuerPfad]`. Es werden nur erfolgreiche `mkdirat`, `pwrite_send`, `pwrite_recv`, `unlinkat` und `renameat` verarbeitet. Dateinamen mit dem Audit-Trennzeichen `|` oder Steuerzeichen werden nicht unterstützt. Relative Pfade und Pfade außerhalb des Quellbaums werden verworfen. Temporäre `.tmp`-/`~$`-Dateien werden übersprungen; Umbenennungen von temporären zu regulären Dateien werden als Update übertragen. Diese Grenzen bei der Abnahme mit den eingesetzten Anwendungen prüfen.
+Der Parser erwartet den Produktionsprefix `Benutzer|Client|Freigabe` und danach `Operation|Status|AbsoluterPfad[|NeuerPfad]`. Es werden nur erfolgreiche `mkdirat`, `pwrite_send`, `pwrite_recv`, `unlinkat` und `renameat` verarbeitet. Dateinamen mit dem Audit-Trennzeichen `|` oder Steuerzeichen werden nicht unterstützt. Relative Pfade und Pfade außerhalb des Quellbaums werden verworfen. Temporäre `.tmp`-/`~$`-Dateien und Nextcloud-Uploadfragmente (`*.ocTransferId<Ziffern>.part`) werden übersprungen; Umbenennungen von temporären zu regulären Dateien werden als Update übertragen. Diese Grenzen bei der Abnahme mit den eingesetzten Anwendungen prüfen.
 
 **Löschungen und Änderungen während einer Störung**
 

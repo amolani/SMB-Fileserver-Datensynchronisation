@@ -78,8 +78,12 @@ record Operation(Type type, Path path, Path newPath) {
         // AccessDenied, I/O failures, and other unknown states are not evidence of a deletion.
     }
 
+    // Nextcloud external SMB storage uploads to "<name>.ocTransferId<digits>.part" and renames it afterwards.
+    private static final Pattern NEXTCLOUD_UPLOAD = Pattern.compile(".*\\.ocTransferId\\d+\\.part");
+
     private static boolean temporary(Path path) {
         String name = path.getFileName().toString();
-        return name.endsWith(".tmp") || name.startsWith("~$") || name.equals(".filesync-partial");
+        return name.endsWith(".tmp") || name.startsWith("~$") || name.equals(".filesync-partial")
+                || NEXTCLOUD_UPLOAD.matcher(name).matches();
     }
 }
