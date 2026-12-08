@@ -38,7 +38,7 @@ final class Transport implements RemoteActions, AutoCloseable {
     List<String> rsyncCommand(String server, Path source, boolean daemon, boolean onRelay) {
         List<String> command = new ArrayList<>(List.of("rsync", "-aAX", "--numeric-ids", "--relative", "--no-implied-dirs",
                 "--safe-links", "--no-devices", "--no-specials", "--secluded-args", "--partial-dir=.filesync-partial",
-                "--exclude=.filesync-partial/", "--exclude=*.tmp", "--exclude=~$*", "--timeout=" + config.commandTimeout, "--bwlimit=" + config.bandwidth));
+                "--exclude=.filesync-partial/", "--exclude=*.tmp", "--exclude=~$*", "--exclude=*.ocTransferId[0-9]*.part", "--timeout=" + config.commandTimeout, "--bwlimit=" + config.bandwidth));
         if (daemon) command.add("--contimeout=30");
         else { command.add("-e"); command.add(quoteCommand(sshBase(!onRelay))); }
         String sourceArg = config.root + "/./" + config.root.relativize(source);

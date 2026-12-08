@@ -303,10 +303,12 @@ public final class TestSuite {
             try (ProcessRunner runner = new ProcessRunner(1)) { runner.run(local, Duration.ofSeconds(10)); }
             check(Files.readString(target.resolve(f.root.relativize(source))).equals("content\n"), "real rsync preserves relative path, Unicode, quotes and content");
             Files.writeString(target.resolve("folder with spaces/keep.txt"), "keep");
+            f.file("folder with spaces/Upload ä.docx.ocTransferId8812345.part");
             List<String> directory = new ArrayList<>(transport.rsyncCommand(c.servers.get(0), source.getParent(), false, false));
             directory.set(directory.size() - 1, target + "/");
             try (ProcessRunner runner = new ProcessRunner(1)) { runner.run(directory, Duration.ofSeconds(10)); }
             check(Files.exists(target.resolve("folder with spaces/keep.txt")), "directory update retains unrelated target data");
+            check(!Files.exists(target.resolve("folder with spaces/Upload ä.docx.ocTransferId8812345.part")), "directory update skips Nextcloud upload fragments");
         }
     }
     private static void testShellConfinement() throws Exception {
