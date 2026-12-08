@@ -19,6 +19,7 @@ final class SyncEngine implements AutoCloseable {
     private final Set<String> active = new HashSet<>();
     private final Map<String, Integer> attempts = new ConcurrentHashMap<>();
     private final Map<String, Long> retryAfter = new ConcurrentHashMap<>();
+    private final Map<Long, Long> destinationMissingSince = new ConcurrentHashMap<>();
     private final AtomicReference<Throwable> fatal;
     private boolean closed;
     private int nextServer;
@@ -81,16 +82,28 @@ final class SyncEngine implements AutoCloseable {
                         destination = later.newPath().resolve(later.path().relativize(destination));
                 }
             }
+            boolean abandoned = false;
             if (!exists(destination)) {
                 Path finalDestination = destination;
                 boolean explicitlyDeleted = journal.following(job.id, server).stream().anyMatch(later ->
                         later.type() == Operation.Type.DELETE && finalDestination.startsWith(later.path()));
-                if (!explicitlyDeleted) throw new IOException("Rename destination is unavailable; retaining old remote data: " + destination);
+                if (!explicitlyDeleted) {
+                    // The new name can vanish without a local audit line, e.g. when the reverse sync removes it.
+                    // Waiting forever would block every later job for this target, so give up after a grace period.
+                    long now = System.currentTimeMillis();
+                    long since = destinationMissingSince.computeIfAbsent(job.id, id -> now);
+                    if (now - since < config.renameGrace * 1000L)
+                        throw new IOException("Rename destination is unavailable; retaining old remote data: " + destination);
+                    Main.log("WARNING Rename destination stayed unavailable for " + (now - since) / 1000 + "s; skipping job="
+                            + job.id + " target=" + server + " destination=" + destination + " keptRemote=" + operation.path());
+                    abandoned = true;
+                }
             } else transport.synchronize(server, destination);
+            destinationMissingSince.remove(job.id);
             // A failed copy must never fall through into deleting the only surviving remote copy.
             if (!operation.path().equals(destination)) {
                 if (exists(operation.path())) transport.synchronize(server, operation.path());
-                else transport.delete(server, operation.path());
+                else if (!abandoned) transport.delete(server, operation.path());
             }
         }
     }

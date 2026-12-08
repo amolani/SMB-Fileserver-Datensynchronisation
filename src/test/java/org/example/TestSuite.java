@@ -19,7 +19,7 @@ public final class TestSuite {
     public static void main(String[] args) throws Exception {
         if (args.length > 0 && args[0].equals("crash")) { crashWriter(Path.of(args[1])); return; }
         testConfiguration(); testParser(); testJournal(); testCrashRecovery(); testTailer(); testRotation(); testMigrationCheckpoint();
-        testEngine(); testRetryIsolation(); testRsync(); testShellConfinement(); testTimeout();
+        testEngine(); testAbandonedRename(); testRetryIsolation(); testRsync(); testShellConfinement(); testTimeout();
         System.out.println("PASS: " + assertions + " assertions; durable recovery, audit rotation, ordering, transport and timeouts");
     }
     @FunctionalInterface private interface Checked { void run() throws Exception; }
@@ -251,6 +251,32 @@ public final class TestSuite {
             j.accept(List.of(new Operation(Operation.Type.RENAME, a, b), new Operation(Operation.Type.RENAME, b, z)), cursor(2));
             e.apply(server, j.head(server)); check(chained.actions.get(0).endsWith(z.toString()), "rename chain copies final existing destination");
         }
+    }
+    private static void testAbandonedRename() throws Exception {
+        Fixture f = new Fixture(); f.properties.setProperty("rename.missing.destination.grace.seconds", "1");
+        Config c = f.config(); Fake fake = new Fake(); String server = c.servers.get(0);
+        Path before = f.root.resolve("before"), vanished = f.root.resolve("vanished");
+        try (Journal j = new Journal(c); SyncEngine e = new SyncEngine(c, j, fake, new AtomicReference<>())) {
+            j.accept(List.of(new Operation(Operation.Type.RENAME, before, vanished)), cursor(1));
+            fails(() -> e.apply(server, j.head(server)), "vanished rename destination is retried during the grace period");
+            check(fake.actions.isEmpty(), "waiting rename keeps the old remote name");
+            Thread.sleep(1100);
+            e.apply(server, j.head(server));
+            check(fake.actions.isEmpty(), "abandoned rename never deletes the old remote name");
+        }
+        Fixture g = new Fixture(); g.properties.setProperty("rename.missing.destination.grace.seconds", "0");
+        Config d = g.config(); Fake again = new Fake(); AtomicReference<Throwable> fatal = new AtomicReference<>();
+        Path later = g.file("later");
+        try (Journal j = new Journal(d); SyncEngine e = new SyncEngine(d, j, again, fatal)) {
+            j.accept(List.of(new Operation(Operation.Type.RENAME, g.root.resolve("before"), g.root.resolve("vanished")), update(later)), cursor(2));
+            long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+            while (j.size() != 0 && System.nanoTime() < deadline) { e.tick(); Thread.sleep(20); }
+            check(j.size() == 0 && fatal.get() == null, "abandoned rename no longer blocks later jobs");
+            check(again.actions.stream().noneMatch(a -> a.startsWith("delete:")), "abandoned rename is not turned into a deletion");
+            check(again.actions.stream().filter(a -> a.endsWith(later.toString())).count() == 2, "job after abandoned rename reaches every target");
+        }
+        fails(() -> { Fixture h = new Fixture(); h.properties.setProperty("rename.missing.destination.grace.seconds", "-1"); h.config(); },
+                "negative rename grace period is rejected");
     }
     private static void testRetryIsolation() throws Exception {
         Fixture f = new Fixture(); Config c = f.config(); Fake fake = new Fake(); fake.failedServer = c.servers.get(0);

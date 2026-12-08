@@ -12,7 +12,7 @@ final class Config {
     final Path auditLog, root, state, health, identity, knownHosts;
     final List<String> servers;
     final int bandwidth, debounce, commandTimeout, sshTimeout, concurrency, capacity, readLimit;
-    final int retryInitial, retryMaximum, cacheSeconds, watchdogSeconds, backlogSeconds, shutdownSeconds;
+    final int retryInitial, retryMaximum, cacheSeconds, watchdogSeconds, backlogSeconds, shutdownSeconds, renameGrace;
     final boolean daemon, replay, deletes;
     final String module, relay, sshUser;
 
@@ -43,6 +43,7 @@ final class Config {
         watchdogSeconds = integer(p, "watchdog.seconds", 180, 10, 86400);
         backlogSeconds = integer(p, "health.max.backlog.seconds", 3600, 1, 604800);
         shutdownSeconds = integer(p, "shutdown.timeout.seconds", 30, 1, 60);
+        renameGrace = integer(p, "rename.missing.destination.grace.seconds", 600, 0, 604800);
         daemon = bool(p, "rsync.daemon.enabled", false);
         replay = bool(p, "replay.existing.log.on.startup", false);
         deletes = bool(p, "propagate.deletes", false);
